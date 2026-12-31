@@ -1951,16 +1951,20 @@ new MutationObserver(()=>{document.documentElement.classList.toggle("sitting",!b
 setTimeout(()=>{if(AI()&&box.hidden&&!$("home").hidden&&$("mine").hidden)home()},600);
 /* 只有放到网上的那份才带：图单独放在 art/ 里，用到再取；玩过一次以后没网也能开 */
 {
-const SHELF="stool-art",urls=[...new Set(Object.values(PIC))],fast=()=>{ /* 先取接下来要看的，再取这会儿的配色，最后才是另一半 */
-  const m="-"+mood(),soon=new Set([...queue().map(q=>card(q.id)?.pic),"coffee","wall"].filter(Boolean).map(n=>PIC[n+m]||PIC[n+"-day"])),now=new Set(Object.keys(PIC).filter(k=>k.endsWith(m)).map(k=>PIC[k]));
-  return urls.slice().sort((a,b)=>(soon.has(b)-soon.has(a))||(now.has(b)-now.has(a)))};
+const SHELF="stool-art",PACKS={"day":"art/day.900bc0b6.pack","night":"art/night.5db309d3.pack"};
 /* 没网又没存过的图，空着，不露破图标 */
 for(const t of["error","load"])document.addEventListener(t,e=>{if(e.target.tagName==="IMG")e.target.style.visibility=t==="error"?"hidden":""},true);
+/* 一张张取会太频繁，被网站限流；所以白天、夜里各打成一个包，取回来再拆开存好。只缺几张时才单取 */
 async function stock(){
   if(!window.caches||navigator.connection?.saveData)return;
-  const c=await caches.open(SHELF),list=fast();let bad=0;
-  await Promise.all([0,1,2].map(async()=>{for(let u;(u=list.shift())&&bad<4;)try{if(!await c.match(u)){const r=await fetch(u);if(!r.ok)throw Error(r.status);await c.put(u,r)}}catch{bad++}}));
-  if(bad)return;const keep=new Set(urls.map(u=>new URL(u,location.href).href));for(const k of await c.keys())if(!keep.has(k.url))await c.delete(k);
+  const c=await caches.open(SHELF),full=u=>new URL(u,location.href).href,m=mood();
+  for(const k of m==="day"?["day","night"]:["night","day"]){
+    const have=new Set((await c.keys()).map(r=>r.url)),miss=Object.keys(PIC).filter(n=>n.endsWith("-"+k)&&!have.has(full(PIC[n])));
+    const put=(n,body)=>c.put(PIC[n],new Response(body,{headers:{"content-type":"image/webp"}})),load=async u=>{const r=await fetch(u);if(!r.ok)throw Error(u+" "+r.status);return r.arrayBuffer()};
+    if(miss.length<7)for(const n of miss)await put(n,await load(PIC[n]));
+    else{const b=await load(PACKS[k]),h=new DataView(b).getUint32(0);let at=4+h;for(const[n,size]of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,h)))){if(PIC[n])await put(n,b.slice(at,at+size));at+=size}}
+  }
+  const keep=new Set(Object.values(PIC).map(full));for(const r of await c.keys())if(!keep.has(r.url))await c.delete(r);
 }
 if(location.protocol==="https:"||location.hostname==="localhost"){
   navigator.serviceWorker?.register("sw.js").catch(e=>console.warn("离线用不了",e));

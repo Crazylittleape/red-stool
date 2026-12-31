@@ -16,5 +16,5 @@ async function art(req){
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);if(e.request.method!=="GET"||!u.href.startsWith(HOME))return;
   if(e.request.mode==="navigate"){const f=u.pathname.slice(new URL(HOME).pathname.length);if(f===""||f==="index.html")e.respondWith(page(e.request,e))}
-  else if(u.href.startsWith(HOME+"art/"))e.respondWith(art(e.request));
+  else if(u.href.startsWith(HOME+"art/")&&u.pathname.endsWith(".webp"))e.respondWith(art(e.request));
 });
